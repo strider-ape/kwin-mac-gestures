@@ -1,0 +1,56 @@
+# Mac-like Gestures
+
+3-finger touchpad gestures for KDE Plasma 6 on Wayland, as a plain KWin script. No daemon, no extra software.
+
+| Gesture | Does |
+|---|---|
+| 3 fingers left / right | App switcher you scrub while swiping: a strip of window previews (most recent first, like Alt+Tab), the highlight follows your fingers about one app per short slide, and lifting your fingers opens the highlighted app. You can also click a preview. |
+| 3 fingers down | Minimize all windows |
+| 3 fingers up | Restore the windows the last down-swipe minimized, most recent on top |
+
+KWin's own gestures still work alongside: 4 fingers up = Overview, 4 fingers down = desktop grid.
+
+## Requirements
+
+- KDE Plasma 6 / KWin 6, Wayland session (built and tested on Plasma 6.3)
+- A touchpad
+- **One virtual desktop.** KWin's built-in 3-finger left/right swipe switches desktops and can't be turned off; with more than one desktop both fire.
+
+## Install
+
+```bash
+git clone https://github.com/strider-ape/kwin-mac-gestures.git
+cd kwin-mac-gestures
+./install.sh
+```
+
+This installs the script with `kpackagetool6`, enables it in `kwinrc` and reloads KWin. You can also toggle it in **System Settings → Window Management → KWin Scripts**.
+
+Optional touchpad settings (tap to click, natural scrolling, two-finger click = right-click), set over D-Bus so KWin saves them itself:
+
+```bash
+./install.sh touchpad
+```
+
+Remove with `./install.sh uninstall`.
+
+## Limits
+
+- KWin only reports swipe progress up to its 200-unit trigger distance, so one swipe reaches about 5 apps. Swipe again for more.
+- Reversing direction mid-swipe cancels one gesture before the other takes over; the script waits 120 ms before committing so this feels continuous.
+
+## Editing
+
+KWin caches QML by file path. After changing `contents/ui/main.qml`, reloading the installed script keeps running the old code until you log out and back in. To test changes without logging out, load a copy from a new path:
+
+```bash
+cp -r . /tmp/mac-gestures-test-$RANDOM   # new path each time
+qdbus6 org.kde.KWin /Scripting org.kde.kwin.Scripting.loadDeclarativeScript /tmp/mac-gestures-test-XXXX/contents/ui/main.qml mac-gestures-test
+qdbus6 org.kde.KWin /Scripting org.kde.kwin.Scripting.start
+```
+
+Disable the installed copy first so both don't react to the same swipe.
+
+## License
+
+MIT

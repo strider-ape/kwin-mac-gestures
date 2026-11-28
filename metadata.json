@@ -1,0 +1,17 @@
+{
+    "KPackageStructure": "KWin/Script",
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "strider-ape"
+            }
+        ],
+        "Description": "3-finger touchpad gestures: left/right switches apps, down minimizes all, up restores them",
+        "EnabledByDefault": false,
+        "Icon": "input-touchpad",
+        "Id": "mac-gestures",
+        "License": "MIT",
+        "Name": "Mac-like Gestures"
+    },
+    "X-Plasma-API": "declarativescript"
+}
