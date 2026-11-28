@@ -4,14 +4,20 @@
     3 fingers left/right -> app switcher, scrubbed while your fingers move:
         - a strip of window previews appears, most recently used first
           (current app on the left, like Alt+Tab)
-        - slide right/left and the highlight follows, about one app per
-          40 units of travel; slide back to go back
+        - slide right and the highlight moves one app per ~45 units of
+          travel; slide back to go back, all the way to the current app.
+          It stops at both ends, it never wraps around mid-swipe
+        - starting the swipe to the left begins at the last app instead
+          and walks backwards
+        - keep your fingers pushed to the end of KWin's range and it keeps
+          stepping, one app every 300 ms
         - lift your fingers: the highlighted app opens immediately
         - or click any preview
     3 fingers down -> minimize all      3 fingers up -> restore them
 
     KWin limits: progress is only reported up to its 200-unit trigger
-    distance, so one swipe reaches about 5 apps (swipe again for more).
+    distance, a short finger movement (a normal swipe covers it in
+    100-400 ms), so apps past that are reached by holding at the edge.
     KWin also fires every gesture registered for the same finger count and
     direction, and its built-in 3-finger left/right swipe switches virtual
     desktops, so keep ONE virtual desktop.
@@ -38,10 +44,16 @@ Window {
     // Switcher state
     property var apps: []
     property int selected: -1
-    property int base: -1             // highlight when the swipe started
+    property int base: -1             // the active app's index in the strip
+    property int origin: 0            // index the swipe position counts from
+    property int offset: 0            // apps moved from origin, from finger travel
+    property int edgeDir: 0           // +1 / -1 while held at the end of the range
 
-    readonly property real unitsPerApp: 40     // of KWin's 200-unit progress range
-    readonly property real triggerUnits: 200
+    readonly property real triggerUnits: 200   // KWin's progress range
+    readonly property real deadUnits: 20       // travel before the switcher opens
+    readonly property real unitsPerApp: 45     // travel per app after that
+    readonly property real hysteresis: 0.25    // of an app, so boundaries don't flicker
+    readonly property real edgeUnits: 190      // past this, holding keeps stepping
     readonly property int cell: Kirigami.Units.gridUnit * 9
 
     readonly property bool _q_showWithoutActivating: true
@@ -62,12 +74,12 @@ Window {
         return w.onAllDesktops || w.desktops.indexOf(desk) !== -1;
     }
 
-    function wrap(i) {
-        return (i % apps.length + apps.length) % apps.length;
+    function clampIndex(i) {
+        return Math.max(0, Math.min(apps.length - 1, i));
     }
 
     // ── Switcher ────────────────────────────────────────────────────────
-    function openSwitcher() {
+    function openSwitcher(dir) {
         if (visible) {
             return true;
         }
@@ -79,26 +91,74 @@ Window {
         const i = apps.indexOf(KWin.Workspace.activeWindow);
         selected = i < 0 ? 0 : i;
         base = selected;
+        offset = 0;
+        // Starting to the left begins just past the end, so the first step
+        // lands on the last app.
+        origin = dir < 0 && base === 0 ? apps.length : base;
         visible = true;
         return true;
     }
 
-    // dir: +1 = fingers moving right, -1 = left
+    // dir: +1 = fingers moving right, -1 = left.
+    // KWin reports progress as the distance from where the fingers went down:
+    // it shrinks again as they come back, and only past the starting point
+    // does the other direction's handler take over (from ~0). So dir*progress
+    // is one continuous position, measured here in apps.
     function scrub(dir, progress) {
         releaseTimer.stop();
-        if (progress < 0.1 || !openSwitcher()) {   // ignore tiny accidental brushes
+        const units = progress * triggerUnits;
+        if (!visible && units < deadUnits) {   // ignore tiny accidental brushes
             return;
         }
-        const steps = Math.min(apps.length - 1,
-                               Math.max(1, Math.floor(progress * triggerUnits / unitsPerApp + 0.5)));
-        selected = wrap(base + dir * steps);
+        if (!openSwitcher(dir)) {
+            return;
+        }
+        // 0 at the start, 1 at the dead zone's edge, +1 per unitsPerApp after.
+        const travel = units < deadUnits ? units / deadUnits
+                                        : 1 + (units - deadUnits) / unitsPerApp;
+        const pos = dir * travel;
+        if (Math.abs(pos - offset) > 0.5 + hysteresis) {
+            offset = Math.round(pos);
+        }
+        edgeDir = units >= edgeUnits ? dir : 0;
+        if (edgeDir === 0) {
+            edgeTimer.stop();
+        } else if (!edgeTimer.running) {
+            edgeTimer.start();
+        }
+        select();
+    }
+
+    function select() {
+        // Keep origin within reach so coming back from a clamped end responds
+        // straight away instead of after a stretch of dead travel.
+        origin = Math.max(-offset, Math.min(apps.length - 1 - offset, origin));
+        selected = clampIndex(origin + offset);
         list.positionViewAtIndex(selected, ListView.Contain);
+    }
+
+    // Held at the end of the range: KWin stops reporting movement, so keep
+    // stepping on a timer. Moving origin keeps the finger mapping continuous.
+    Timer {
+        id: edgeTimer
+        interval: 300
+        repeat: true
+        onTriggered: {
+            if (!root.visible || root.edgeDir === 0) {
+                stop();
+                return;
+            }
+            root.origin += root.edgeDir;
+            root.select();
+        }
     }
 
     // Fingers lifted (activated or cancelled). Reversing direction mid-swipe
     // also cancels the first gesture before the other one takes over, so
     // wait a moment before committing.
     function released() {
+        edgeTimer.stop();
+        edgeDir = 0;
         if (visible) {
             releaseTimer.restart();
         }
@@ -106,6 +166,8 @@ Window {
 
     function commit(index) {
         releaseTimer.stop();
+        edgeTimer.stop();
+        edgeDir = 0;
         const w = apps[index];
         visible = false;
         apps = [];

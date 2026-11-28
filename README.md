@@ -4,7 +4,8 @@
 
 | Gesture | Does |
 |---|---|
-| 3 fingers left / right | App switcher you scrub while swiping: a strip of window previews (most recent first, like Alt+Tab), the highlight follows your fingers about one app per short slide, and lifting your fingers opens the highlighted app. You can also click a preview. |
+| 3 fingers right | App switcher you scrub while swiping: a strip of window previews (most recent first, like Alt+Tab). The highlight moves one app per short slide, slide back to go back to the current app, and lifting your fingers opens the highlighted app. You can also click a preview. |
+| 3 fingers left | The same switcher, starting from the last (least recent) app and walking backwards |
 | 3 fingers down | Minimize all windows |
 | 3 fingers up | Restore the windows the last down-swipe minimized, most recent on top |
 
@@ -36,8 +37,10 @@ Remove with `./install.sh uninstall`.
 
 ## Limits
 
-- KWin only reports swipe progress up to its 200-unit trigger distance, so one swipe reaches about 5 apps. Swipe again for more.
+- KWin only reports swipe progress up to its 200-unit trigger distance, a short finger movement, so one slide covers about 4 apps. To go further, keep your fingers pushed at the end: the highlight keeps stepping, one app every 300 ms.
+- The highlight stops at both ends of the strip; it never wraps around mid-swipe.
 - Reversing direction mid-swipe cancels one gesture before the other takes over; the script waits 120 ms before committing so this feels continuous.
+- Tuning: `unitsPerApp` (travel per app, 45) and `edgeTimer.interval` (hold-to-step pace, 300 ms) in `contents/ui/main.qml`.
 
 ## Editing
 
