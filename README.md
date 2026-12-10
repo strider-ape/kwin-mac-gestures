@@ -4,6 +4,7 @@
 
 | Gesture | Does |
 |---|---|
+| Quick 3-finger flick, left or right | Straight back to the previous app, no strip shown (like tapping Alt+Tab) |
 | 3 fingers right | App switcher you scrub while swiping: a strip of window previews (most recent first, like Alt+Tab). The highlight moves one app per short slide, slide back to go back to the current app, and lifting your fingers opens the highlighted app. You can also click a preview. |
 | 3 fingers left | The same switcher, starting from the last (least recent) app and walking backwards |
 | 3 fingers down | Minimize all windows |
@@ -35,12 +36,24 @@ Optional touchpad settings (tap to click, natural scrolling, two-finger click = 
 
 Remove with `./install.sh uninstall`.
 
+## Settings
+
+System Settings → Window Management → KWin Scripts → Mac-like Gestures → ⚙:
+
+| Setting | Default | |
+|---|---|---|
+| Finger travel per app | 45 units | Less = faster scrubbing. KWin reports about 200 units per swipe |
+| Hold at the edge, step every | 300 ms | How fast the highlight keeps moving while your fingers stay pushed at the end |
+| Quick flick window | 180 ms | Lift within this time to jump to the previous app; 0 turns flicks off |
+| Animation | 110 ms | Highlight glide and fade-in; 0 = none |
+
+Changes apply from the next swipe.
+
 ## Limits
 
 - KWin only reports swipe progress up to its 200-unit trigger distance, a short finger movement, so one slide covers about 4 apps. To go further, keep your fingers pushed at the end: the highlight keeps stepping, one app every 300 ms.
 - The highlight stops at both ends of the strip; it never wraps around mid-swipe.
 - Reversing direction mid-swipe cancels one gesture before the other takes over; the script waits 120 ms before committing so this feels continuous.
-- Tuning: `unitsPerApp` (travel per app, 45) and `edgeTimer.interval` (hold-to-step pace, 300 ms) in `contents/ui/main.qml`.
 
 ## Editing
 

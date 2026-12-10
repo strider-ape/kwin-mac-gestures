@@ -3,6 +3,9 @@
 
     3 fingers left/right, quick flick -> straight back to the previous app,
         no strip shown (lifted within 180 ms of the swipe registering)
+
+    The numbers marked tunable below are set in System Settings -> Window
+    Management -> KWin Scripts -> Mac-like Gestures (contents/config/main.xml).
     3 fingers left/right, slower -> app switcher, scrubbed while your fingers move:
         - a strip of window previews appears, most recently used first
           (current app on the left, like Alt+Tab)
@@ -33,7 +36,7 @@
 import QtQuick
 import QtQuick.Window
 import org.kde.kirigami as Kirigami
-import org.kde.kwin as KWin
+import org.kde.kwin as KWinComponents
 
 Window {
     id: root
@@ -56,11 +59,14 @@ Window {
 
     readonly property real triggerUnits: 200   // KWin's progress range
     readonly property real deadUnits: 20       // travel before the switcher opens
-    readonly property real unitsPerApp: 45     // travel per app after that
+    // Tunable in System Settings (contents/config/main.xml); read again at
+    // the start of every swipe so changes apply without a reload.
+    property real unitsPerApp: 45              // travel per app after the dead zone
+    property int edgeStepMs: 300               // hold-at-the-edge step interval
     readonly property real hysteresis: 0.25    // of an app, so boundaries don't flicker
     readonly property real edgeUnits: 190      // past this, holding keeps stepping
-    readonly property int flickMs: 180         // lifted sooner = flick to the previous app
-    readonly property int animMs: 110          // highlight glide and fade-in
+    property int flickMs: 180                  // lifted sooner = flick; 0 = off
+    property int animMs: 110                   // highlight glide and fade-in
     readonly property int cell: Kirigami.Units.gridUnit * 9
 
     readonly property bool _q_showWithoutActivating: true
@@ -77,7 +83,7 @@ Window {
         if (!w || !w.normalWindow || w.skipTaskbar || w.deleted) {
             return false;
         }
-        const desk = KWin.Workspace.currentDesktop;
+        const desk = KWinComponents.Workspace.currentDesktop;
         return w.onAllDesktops || w.desktops.indexOf(desk) !== -1;
     }
 
@@ -90,12 +96,13 @@ Window {
         if (active) {
             return true;
         }
+        readSettings();
         apps = mru.filter(isApp);
         if (apps.length < 2) {
             apps = [];
             return false;
         }
-        const i = apps.indexOf(KWin.Workspace.activeWindow);
+        const i = apps.indexOf(KWinComponents.Workspace.activeWindow);
         selected = i < 0 ? 0 : i;
         base = selected;
         offset = 0;
@@ -103,8 +110,25 @@ Window {
         // lands on the last app.
         origin = dir < 0 && base === 0 ? apps.length : base;
         active = true;
-        showTimer.restart();
+        if (flickMs > 0) {
+            showTimer.restart();
+        } else {
+            visible = true;
+        }
         return true;
+    }
+
+    // KWin (unaliased) is the script engine's global with readConfig; the
+    // QML types are imported as KWinComponents so they don't hide it.
+    function readSettings() {
+        const num = (key, def, min, max) => {
+            const v = Number(KWin.readConfig(key, def));
+            return isNaN(v) ? def : Math.max(min, Math.min(max, v));
+        };
+        unitsPerApp = num("UnitsPerApp", 45, 15, 90);
+        edgeStepMs = num("EdgeStepMs", 300, 100, 1000);
+        flickMs = num("FlickMs", 180, 0, 500);
+        animMs = num("AnimMs", 110, 0, 400);
     }
 
     // dir: +1 = fingers moving right, -1 = left.
@@ -149,7 +173,7 @@ Window {
     // stepping on a timer. Moving origin keeps the finger mapping continuous.
     Timer {
         id: edgeTimer
-        interval: 300
+        interval: root.edgeStepMs
         repeat: true
         onTriggered: {
             if (!root.active || root.edgeDir === 0) {
@@ -180,7 +204,7 @@ Window {
 
     Timer {
         id: showTimer
-        interval: root.flickMs
+        interval: Math.max(1, root.flickMs)
         onTriggered: {
             if (root.active) {
                 root.visible = true;
@@ -198,11 +222,11 @@ Window {
         visible = false;
         apps = [];
         base = -1;
-        if (w && !w.deleted && w !== KWin.Workspace.activeWindow) {
+        if (w && !w.deleted && w !== KWinComponents.Workspace.activeWindow) {
             if (w.minimized) {
                 w.minimized = false;
             }
-            KWin.Workspace.activeWindow = w;
+            KWinComponents.Workspace.activeWindow = w;
         }
     }
 
@@ -256,7 +280,7 @@ Window {
                 width: root.cell
                 height: list.height
 
-                KWin.WindowThumbnail {
+                KWinComponents.WindowThumbnail {
                     id: thumb
                     client: tile.modelData
                     anchors.top: parent.top
@@ -317,47 +341,47 @@ Window {
             list[i].minimized = false;                  // most recent ends up on top
         }
         if (list.length > 0) {
-            KWin.Workspace.activeWindow = list[0];
+            KWinComponents.Workspace.activeWindow = list[0];
         }
     }
 
     // ── Gestures ────────────────────────────────────────────────────────
-    KWin.SwipeGestureHandler {
-        direction: KWin.SwipeGestureHandler.Direction.Right
+    KWinComponents.SwipeGestureHandler {
+        direction: KWinComponents.SwipeGestureHandler.Direction.Right
         fingerCount: 3
-        deviceType: KWin.SwipeGestureHandler.Device.Touchpad
+        deviceType: KWinComponents.SwipeGestureHandler.Device.Touchpad
         onProgressChanged: root.scrub(+1, progress)
         onActivated: root.released()
         onCancelled: root.released()
     }
 
-    KWin.SwipeGestureHandler {
-        direction: KWin.SwipeGestureHandler.Direction.Left
+    KWinComponents.SwipeGestureHandler {
+        direction: KWinComponents.SwipeGestureHandler.Direction.Left
         fingerCount: 3
-        deviceType: KWin.SwipeGestureHandler.Device.Touchpad
+        deviceType: KWinComponents.SwipeGestureHandler.Device.Touchpad
         onProgressChanged: root.scrub(-1, progress)
         onActivated: root.released()
         onCancelled: root.released()
     }
 
-    KWin.SwipeGestureHandler {
-        direction: KWin.SwipeGestureHandler.Direction.Down
+    KWinComponents.SwipeGestureHandler {
+        direction: KWinComponents.SwipeGestureHandler.Direction.Down
         fingerCount: 3
-        deviceType: KWin.SwipeGestureHandler.Device.Touchpad
+        deviceType: KWinComponents.SwipeGestureHandler.Device.Touchpad
         onActivated: root.minimizeAll()
     }
 
-    KWin.SwipeGestureHandler {
-        direction: KWin.SwipeGestureHandler.Direction.Up
+    KWinComponents.SwipeGestureHandler {
+        direction: KWinComponents.SwipeGestureHandler.Direction.Up
         fingerCount: 3
-        deviceType: KWin.SwipeGestureHandler.Device.Touchpad
+        deviceType: KWinComponents.SwipeGestureHandler.Device.Touchpad
         onActivated: root.restoreAll()
     }
 
     // A Connections block disconnects when the script unloads; handlers
     // attached with .connect() stayed connected and threw on a null root.
     Connections {
-        target: KWin.Workspace
+        target: KWinComponents.Workspace
         function onWindowActivated(w) {
             if (w) {
                 root.mru = [w].concat(root.mru.filter(x => x !== w));
@@ -379,8 +403,8 @@ Window {
 
     Component.onCompleted: {
         // Stacking order is bottom-to-top, so reversed it approximates MRU.
-        root.mru = KWin.Workspace.stackingOrder.slice().reverse();
-        const active = KWin.Workspace.activeWindow;
+        root.mru = KWinComponents.Workspace.stackingOrder.slice().reverse();
+        const active = KWinComponents.Workspace.activeWindow;
         if (active) {
             root.mru = [active].concat(root.mru.filter(x => x !== active));
         }

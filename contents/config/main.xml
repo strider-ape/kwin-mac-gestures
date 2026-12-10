@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<kcfg xmlns="http://www.kde.org/standards/kcfg/1.0"
+      xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+      xsi:schemaLocation="http://www.kde.org/standards/kcfg/1.0
+      http://www.kde.org/standards/kcfg/1.0/kcfg.xsd" >
+  <kcfgfile name=""/>
+  <group name="">
+    <entry name="UnitsPerApp" type="Int">
+      <default>45</default>
+      <min>15</min>
+      <max>90</max>
+    </entry>
+    <entry name="EdgeStepMs" type="Int">
+      <default>300</default>
+      <min>100</min>
+      <max>1000</max>
+    </entry>
+    <entry name="FlickMs" type="Int">
+      <default>180</default>
+      <min>0</min>
+      <max>500</max>
+    </entry>
+    <entry name="AnimMs" type="Int">
+      <default>110</default>
+      <min>0</min>
+      <max>400</max>
+    </entry>
+  </group>
+</kcfg>
