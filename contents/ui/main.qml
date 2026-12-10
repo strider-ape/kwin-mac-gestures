@@ -60,6 +60,7 @@ Window {
     readonly property real hysteresis: 0.25    // of an app, so boundaries don't flicker
     readonly property real edgeUnits: 190      // past this, holding keeps stepping
     readonly property int flickMs: 180         // lifted sooner = flick to the previous app
+    readonly property int animMs: 110          // highlight glide and fade-in
     readonly property int cell: Kirigami.Units.gridUnit * 9
 
     readonly property bool _q_showWithoutActivating: true
@@ -141,7 +142,7 @@ Window {
         // straight away instead of after a stretch of dead travel.
         origin = Math.max(-offset, Math.min(apps.length - 1 - offset, origin));
         selected = clampIndex(origin + offset);
-        list.positionViewAtIndex(selected, ListView.Contain);
+        list.currentIndex = selected;   // the highlight glides there
     }
 
     // Held at the end of the range: KWin stops reporting movement, so keep
@@ -216,6 +217,11 @@ Window {
         radius: Kirigami.Units.cornerRadius * 2
         color: Qt.rgba(0.10, 0.10, 0.12, 0.97)
         border.color: Qt.rgba(1, 1, 1, 0.08)
+        // Fade in when the strip appears.
+        opacity: root.visible ? 1 : 0
+        Behavior on opacity {
+            NumberAnimation { duration: root.animMs; easing.type: Easing.OutCubic }
+        }
 
         ListView {
             id: list
@@ -226,6 +232,22 @@ Window {
             interactive: false
             model: root.apps
 
+            // One highlight that slides between tiles; the view scrolls along
+            // with it when the strip is wider than the screen.
+            highlight: Rectangle {
+                radius: Kirigami.Units.cornerRadius
+                color: Qt.rgba(Kirigami.Theme.highlightColor.r, Kirigami.Theme.highlightColor.g,
+                               Kirigami.Theme.highlightColor.b, 0.35)
+                border.width: 2
+                border.color: Kirigami.Theme.highlightColor
+            }
+            highlightFollowsCurrentItem: true
+            highlightMoveDuration: root.animMs
+            highlightMoveVelocity: -1
+            highlightRangeMode: ListView.ApplyRange
+            preferredHighlightBegin: 0
+            preferredHighlightEnd: width
+
             delegate: Item {
                 id: tile
                 required property var modelData
@@ -233,16 +255,6 @@ Window {
                 readonly property bool isSelected: index === root.selected
                 width: root.cell
                 height: list.height
-
-                Rectangle {
-                    anchors.fill: parent
-                    radius: Kirigami.Units.cornerRadius
-                    color: tile.isSelected ? Qt.rgba(Kirigami.Theme.highlightColor.r, Kirigami.Theme.highlightColor.g,
-                                                     Kirigami.Theme.highlightColor.b, 0.35)
-                                           : "transparent"
-                    border.width: tile.isSelected ? 2 : 0
-                    border.color: Kirigami.Theme.highlightColor
-                }
 
                 KWin.WindowThumbnail {
                     id: thumb
@@ -252,6 +264,11 @@ Window {
                     anchors.right: parent.right
                     anchors.margins: Kirigami.Units.smallSpacing
                     height: root.cell - Kirigami.Units.gridUnit
+                    // The selected preview grows a little.
+                    scale: tile.isSelected ? 1.0 : 0.92
+                    Behavior on scale {
+                        NumberAnimation { duration: root.animMs; easing.type: Easing.OutCubic }
+                    }
                 }
 
                 Row {
@@ -337,30 +354,35 @@ Window {
         onActivated: root.restoreAll()
     }
 
+    // A Connections block disconnects when the script unloads; handlers
+    // attached with .connect() stayed connected and threw on a null root.
+    Connections {
+        target: KWin.Workspace
+        function onWindowActivated(w) {
+            if (w) {
+                root.mru = [w].concat(root.mru.filter(x => x !== w));
+            }
+        }
+        function onWindowAdded(w) {
+            if (root.mru.indexOf(w) < 0) {
+                root.mru = root.mru.concat([w]);
+            }
+        }
+        function onWindowRemoved(w) {
+            root.mru = root.mru.filter(x => x !== w);
+            root.minimizedByUs = root.minimizedByUs.filter(x => x !== w);
+            if (root.active && root.apps.indexOf(w) >= 0) {
+                root.commit(-1);   // a window in the strip closed; just close the switcher
+            }
+        }
+    }
+
     Component.onCompleted: {
-        // Handlers attached with .connect() must qualify everything with root.
         // Stacking order is bottom-to-top, so reversed it approximates MRU.
         root.mru = KWin.Workspace.stackingOrder.slice().reverse();
         const active = KWin.Workspace.activeWindow;
         if (active) {
             root.mru = [active].concat(root.mru.filter(x => x !== active));
         }
-        KWin.Workspace.windowActivated.connect(w => {
-            if (w) {
-                root.mru = [w].concat(root.mru.filter(x => x !== w));
-            }
-        });
-        KWin.Workspace.windowAdded.connect(w => {
-            if (root.mru.indexOf(w) < 0) {
-                root.mru = root.mru.concat([w]);
-            }
-        });
-        KWin.Workspace.windowRemoved.connect(w => {
-            root.mru = root.mru.filter(x => x !== w);
-            root.minimizedByUs = root.minimizedByUs.filter(x => x !== w);
-            if (root.active && root.apps.indexOf(w) >= 0) {
-                root.commit(-1);   // a window in the strip closed; just close the switcher
-            }
-        });
     }
 }
