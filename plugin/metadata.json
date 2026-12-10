@@ -1,0 +1,16 @@
+{
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "strider-ape"
+            }
+        ],
+        "Category": "Tools",
+        "Description": "Raw 3-finger touchpad swipes for the Mac-like Gestures switcher: no 200-unit limit, and KWin's own 3-finger desktop swipe no longer fires",
+        "EnabledByDefault": false,
+        "Icon": "input-touchpad",
+        "Id": "kwin4_effect_macgestures",
+        "License": "MIT",
+        "Name": "Mac-like Gestures (raw input)"
+    }
+}
