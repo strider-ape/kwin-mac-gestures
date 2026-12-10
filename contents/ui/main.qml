@@ -1,7 +1,9 @@
 /*
     3-finger touchpad gestures for KWin 6 (Wayland), Windows/Mac style.
 
-    3 fingers left/right -> app switcher, scrubbed while your fingers move:
+    3 fingers left/right, quick flick -> straight back to the previous app,
+        no strip shown (lifted within 180 ms of the swipe registering)
+    3 fingers left/right, slower -> app switcher, scrubbed while your fingers move:
         - a strip of window previews appears, most recently used first
           (current app on the left, like Alt+Tab)
         - slide right and the highlight moves one app per ~45 units of
@@ -41,7 +43,10 @@ Window {
     // Windows minimized by the last down-swipe, restored by an up-swipe.
     property var minimizedByUs: []
 
-    // Switcher state
+    // Switcher state. active = a swipe is driving the switcher; the strip
+    // itself (visible) only appears after flickMs, so a quick flick never
+    // flashes it.
+    property bool active: false
     property var apps: []
     property int selected: -1
     property int base: -1             // the active app's index in the strip
@@ -54,6 +59,7 @@ Window {
     readonly property real unitsPerApp: 45     // travel per app after that
     readonly property real hysteresis: 0.25    // of an app, so boundaries don't flicker
     readonly property real edgeUnits: 190      // past this, holding keeps stepping
+    readonly property int flickMs: 180         // lifted sooner = flick to the previous app
     readonly property int cell: Kirigami.Units.gridUnit * 9
 
     readonly property bool _q_showWithoutActivating: true
@@ -80,7 +86,7 @@ Window {
 
     // ── Switcher ────────────────────────────────────────────────────────
     function openSwitcher(dir) {
-        if (visible) {
+        if (active) {
             return true;
         }
         apps = mru.filter(isApp);
@@ -95,7 +101,8 @@ Window {
         // Starting to the left begins just past the end, so the first step
         // lands on the last app.
         origin = dir < 0 && base === 0 ? apps.length : base;
-        visible = true;
+        active = true;
+        showTimer.restart();
         return true;
     }
 
@@ -107,7 +114,7 @@ Window {
     function scrub(dir, progress) {
         releaseTimer.stop();
         const units = progress * triggerUnits;
-        if (!visible && units < deadUnits) {   // ignore tiny accidental brushes
+        if (!active && units < deadUnits) {   // ignore tiny accidental brushes
             return;
         }
         if (!openSwitcher(dir)) {
@@ -144,7 +151,7 @@ Window {
         interval: 300
         repeat: true
         onTriggered: {
-            if (!root.visible || root.edgeDir === 0) {
+            if (!root.active || root.edgeDir === 0) {
                 stop();
                 return;
             }
@@ -159,16 +166,34 @@ Window {
     function released() {
         edgeTimer.stop();
         edgeDir = 0;
-        if (visible) {
+        if (active) {
             releaseTimer.restart();
+        }
+    }
+
+    // Lifted before the strip appeared: a flick, which goes to the previous
+    // app (next in MRU order) whichever way it went and however far.
+    function finish() {
+        commit(visible ? selected : (base + 1) % apps.length);
+    }
+
+    Timer {
+        id: showTimer
+        interval: root.flickMs
+        onTriggered: {
+            if (root.active) {
+                root.visible = true;
+            }
         }
     }
 
     function commit(index) {
         releaseTimer.stop();
         edgeTimer.stop();
+        showTimer.stop();
         edgeDir = 0;
         const w = apps[index];
+        active = false;
         visible = false;
         apps = [];
         base = -1;
@@ -183,7 +208,7 @@ Window {
     Timer {
         id: releaseTimer
         interval: 120
-        onTriggered: root.commit(root.selected)
+        onTriggered: root.finish()
     }
 
     Rectangle {
@@ -333,7 +358,7 @@ Window {
         KWin.Workspace.windowRemoved.connect(w => {
             root.mru = root.mru.filter(x => x !== w);
             root.minimizedByUs = root.minimizedByUs.filter(x => x !== w);
-            if (root.visible && root.apps.indexOf(w) >= 0) {
+            if (root.active && root.apps.indexOf(w) >= 0) {
                 root.commit(-1);   // a window in the strip closed; just close the switcher
             }
         });
