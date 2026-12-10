@@ -25,5 +25,10 @@
       <min>0</min>
       <max>400</max>
     </entry>
+    <entry name="SlideUnits" type="Int">
+      <default>400</default>
+      <min>100</min>
+      <max>1500</max>
+    </entry>
   </group>
 </kcfg>
