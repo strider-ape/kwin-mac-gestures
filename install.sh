@@ -67,7 +67,8 @@ uninstall)
 
 plugin)
     # Needs: cmake, a C++ compiler, extra-cmake-modules, KWin + Qt 6 Quick
-    # development files (the same as most KWin effects).
+    # and KService development files (Debian: cmake g++ extra-cmake-modules
+    # kwin-dev qt6-declarative-dev libkf6service-dev).
     B="$SRC/plugin/build"
     capped cmake -S "$SRC/plugin" -B "$B" -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr
     capped cmake --build "$B" -j1
