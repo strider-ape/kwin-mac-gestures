@@ -56,9 +56,19 @@ Window {
     readonly property real hysteresis: 0.25    // of an app, so boundaries don't flicker
     property int flickMs: 180                  // lifted sooner = flick; 0 = off
     property int animMs: 110                   // highlight glide and fade-in
+    property bool debug: false                 // log to the journal (plugin's Debug=true)
+
+    function log(msg) {
+        if (debug) {
+            console.info("macgestures switcher: " + msg);
+        }
+    }
     readonly property int cell: Kirigami.Units.gridUnit * 9
 
     readonly property bool _q_showWithoutActivating: true
+    // The hosts are plain Items with no window. Without this, Qt makes the
+    // strip a transient child of that (non-existent) window and never shows it.
+    transientParent: null
     flags: Qt.BypassWindowManagerHint | Qt.FramelessWindowHint
     color: "transparent"
     visible: false
@@ -86,6 +96,7 @@ Window {
             return true;
         }
         apps = mru.filter(isApp);
+        log("open: " + apps.length + " apps of " + mru.length + " known windows");
         if (apps.length < 2) {
             apps = [];
             return false;
@@ -176,6 +187,7 @@ Window {
     // Lifted before the strip appeared: a flick, which goes to the previous
     // app (next in MRU order) whichever way it went and however far.
     function finish() {
+        log("finish: " + (visible ? "pick selected " + selected : "flick to previous"));
         commit(visible ? selected : (base + 1) % apps.length);
     }
 
@@ -185,6 +197,7 @@ Window {
         onTriggered: {
             if (root.active) {
                 root.visible = true;
+                root.log("strip shown, visible now " + root.visible);
             }
         }
     }
