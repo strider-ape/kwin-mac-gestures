@@ -13,7 +13,7 @@ include(KDECMakeSettings)
 include(KDECompilerSettings NO_POLICY_SCOPE)
 
 find_package(Qt6 REQUIRED COMPONENTS Core DBus Gui Qml Quick Widgets)
-find_package(KF6 6.0 REQUIRED COMPONENTS Config CoreAddons WindowSystem)
+find_package(KF6 6.0 REQUIRED COMPONENTS Config CoreAddons Service WindowSystem)
 find_package(KWin REQUIRED)
 
 add_library(kwin4_effect_macgestures SHARED
@@ -27,26 +27,34 @@ set_target_properties(kwin4_effect_macgestures PROPERTIES PREFIX "")
 # library mapped, so a new build must be loaded under a new file name (= id).
 if(MACGESTURES_DEV_NAME)
     set_target_properties(kwin4_effect_macgestures PROPERTIES OUTPUT_NAME ${MACGESTURES_DEV_NAME})
+    # Only dev builds load QML from DevQmlDir: the installed plugin always
+    # uses its own built-in copy, even if a dev setting was left behind.
+    target_compile_definitions(kwin4_effect_macgestures PRIVATE MACGESTURES_DEV_BUILD)
 endif()
 
 # The QML is compiled in: plugin/host.qml, and the switcher shared with the
 # KWin script (contents/ui/Switcher.qml), so there is one copy of it.
 set_source_files_properties(${CMAKE_CURRENT_SOURCE_DIR}/../contents/ui/Switcher.qml
     PROPERTIES QT_RESOURCE_ALIAS Switcher.qml)
+set_source_files_properties(${CMAKE_CURRENT_SOURCE_DIR}/../contents/ui/Slider.qml
+    PROPERTIES QT_RESOURCE_ALIAS Slider.qml)
 qt_add_resources(kwin4_effect_macgestures "macgestures_qml"
     PREFIX "/macgestures"
     FILES
         host.qml
         ${CMAKE_CURRENT_SOURCE_DIR}/../contents/ui/Switcher.qml
+        ${CMAKE_CURRENT_SOURCE_DIR}/../contents/ui/Slider.qml
 )
 
 target_link_libraries(kwin4_effect_macgestures
     Qt6::Core
+    Qt6::DBus
     Qt6::Gui
     Qt6::Qml
     Qt6::Quick
     KF6::ConfigCore
     KF6::CoreAddons
+    KF6::Service
     KWin::kwin
 )
 

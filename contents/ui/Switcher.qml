@@ -65,6 +65,7 @@ Window {
     }
     readonly property int cell: Kirigami.Units.gridUnit * 9
 
+    title: "Mac-like Gestures strip"
     readonly property bool _q_showWithoutActivating: true
     // The hosts are plain Items with no window. Without this, Qt makes the
     // strip a transient child of that (non-existent) window and never shows it.
@@ -79,7 +80,8 @@ Window {
     y: Screen.virtualY + (Screen.height - height) / 2
 
     function isApp(w) {
-        if (!w || !w.normalWindow || w.skipTaskbar || w.deleted) {
+        // internal: KWin's own windows, such as the slide's overlay
+        if (!w || !w.normalWindow || w.skipTaskbar || w.deleted || w.internal) {
             return false;
         }
         const desk = KWinComponents.Workspace.currentDesktop;
