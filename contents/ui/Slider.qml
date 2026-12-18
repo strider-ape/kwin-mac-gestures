@@ -119,11 +119,18 @@ Window {
         current = index;
         p = 0;
         apps = list;
-        pageItems = list.map((w, i) => pageComponent.createObject(content, {
-            win: w,
-            layers: layersFor(w, stack),
-            index: i,
-        }));
+        // The windows are set from JS, not in createObject()'s properties:
+        // those go through a QVariantMap, which keeps them as raw pointers
+        // that Qt doesn't clear when a window closes. A page built after one
+        // of its windows had closed handed KWin the freed window and crashed
+        // it. Set from JS they stay QML references, which turn empty instead.
+        pageItems = list.map((w, i) => {
+            const page = pageComponent.createObject(content, { index: i });
+            page.layers = layersFor(w, stack);
+            page.win = w;   // last: build() waits for it
+            page.build();
+            return page;
+        });
         log("prepared at app " + index + " of: " + list.map(w => w.resourceClass).join(", ")
             + " in " + (clock() - t0).toFixed(1) + " ms");
     }
@@ -473,21 +480,27 @@ Window {
             height: slider.height
             clip: true
 
+            // `near` already changes while the page is being made, before
+            // prepare() has set its windows: build() waits for `win`, and
+            // prepare() calls it once they are set.
             onNearChanged: build()
-            Component.onCompleted: build()
 
             // Every window where it really is, bottom to top, then the icon
             // of a minimized app (no picture until it is restored on release).
+            // A page may be built well after prepare(): skip windows that
+            // have closed since.
             function build() {
-                if (built || !near) {
+                if (built || !near || !win) {
                     return;
                 }
                 built = true;
                 for (const w of layers) {
-                    thumbComponent.createObject(page, { client: w });
+                    if (slider.usable(w)) {
+                        thumbComponent.createObject(page, { client: w });
+                    }
                 }
-                if (win && win.minimized) {
-                    iconComponent.createObject(page, { win: win });
+                if (slider.usable(win) && win.minimized) {
+                    iconComponent.createObject(page).win = win;   // from JS, as above
                 }
             }
         }
