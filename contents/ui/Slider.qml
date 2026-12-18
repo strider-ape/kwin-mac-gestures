@@ -385,6 +385,13 @@ Window {
     // below the panels. Windows it hides completely are left out: they
     // would only cost drawing time.
     function layersFor(win, stack) {
+        // A full-screen app (a video, say) is above the panel once active
+        // and covers the whole screen: its page is just the app. Drawing the
+        // panel over it made the panel pop in as the slide appeared and
+        // vanish as it landed.
+        if (win.fullScreen) {
+            return [win];
+        }
         const desk = KWinComponents.Workspace.currentDesktop;
         const shown = stack.filter(w => w !== win && !w.minimized && onThisScreen(w) && usable(w)
             && (w.desktopWindow || w.dock || w.onAllDesktops || w.desktops.indexOf(desk) !== -1));
@@ -392,9 +399,14 @@ Window {
         if (at < 0) {
             at = shown.length;
         }
+        // An active full-screen app sits above the panel, but drops back
+        // among the normal windows, under this one, once this one is
+        // activated.
+        const above = shown.slice(at);
         const g = win.frameGeometry;
-        const below = shown.slice(0, at).filter(w => !inside(w.frameGeometry, g));
-        return below.concat([win], shown.slice(at));
+        const below = shown.slice(0, at).concat(above.filter(w => w.fullScreen))
+            .filter(w => !inside(w.frameGeometry, g));
+        return below.concat([win], above.filter(w => !w.fullScreen));
     }
 
     function reveal() {
