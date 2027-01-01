@@ -135,7 +135,7 @@
    <item row="4" column="1">
     <widget class="QSpinBox" name="kcfg_SlideUnits">
      <property name="toolTip">
-      <string>With the C++ plugin: how far the fingers move to slide one app over. Less = faster. The settings above are for the strip, used without the plugin.</string>
+      <string>With the C++ plugin: how far the fingers move for the row to follow by one whole page. Less = faster. A swipe needs about a fifth of it. The settings above are for the strip, used without the plugin.</string>
      </property>
      <property name="suffix">
       <string> units</string>

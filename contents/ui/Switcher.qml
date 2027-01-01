@@ -36,6 +36,7 @@ Window {
     property var mru: []
     // Windows minimized by the last down-swipe, restored by an up-swipe.
     property var minimizedByUs: []
+    property bool holdMru: false        // don't count activations while minimizing / restoring
 
     // Switcher state. active = a swipe is driving the switcher; the strip
     // itself (visible) only appears after flickMs, so a quick flick never
@@ -321,17 +322,21 @@ Window {
             return;
         }
         minimizedByUs = shown;
+        holdMru = true;   // each one minimized activates the next: not a use
         for (const w of shown) {
             w.minimized = true;
         }
+        holdMru = false;
     }
 
     function restoreAll() {
         const list = minimizedByUs.filter(w => !w.deleted && w.minimized);
         minimizedByUs = [];
+        holdMru = true;
         for (let i = list.length - 1; i >= 0; i--) {   // least recent first, so the
             list[i].minimized = false;                  // most recent ends up on top
         }
+        holdMru = false;
         if (list.length > 0) {
             KWinComponents.Workspace.activeWindow = list[0];
         }
@@ -342,7 +347,7 @@ Window {
     Connections {
         target: KWinComponents.Workspace
         function onWindowActivated(w) {
-            if (w) {
+            if (w && !root.holdMru) {
                 root.mru = [w].concat(root.mru.filter(x => x !== w));
             }
         }
